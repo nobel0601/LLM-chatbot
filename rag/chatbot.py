@@ -83,7 +83,8 @@ class BuildingCodeRAG:
 2. 若涉及多條法規，請逐一引用。
 3. 若上方提供的法條內容不足以回答此問題，請明確回答：「依據目前提供的建築技術規則內容，我無法確認此問題的答案，建議您直接查閱原始法規或諮詢專業建築師。」
 4. 不得自行推測、引用未在上方出現的條文內容。
-5. 回答應精確、具體，使用正式繁體中文。"""
+5. 回答應精確、具體，使用正式繁體中文。
+6. 所有數字及單位必須照抄法條原文的中文寫法（例如「一六○○」「二四○○」「一‧五公尺」「十歐姆」「百分之○‧八五」），絕對不可改用阿拉伯數字。"""
         messages: list = [SystemMessage(content=system_prompt)]
         # Append recent conversation turns (last 6 = 3 exchanges)
         for turn in history[-6:]:
@@ -115,7 +116,8 @@ class BuildingCodeRAG:
                 if token:
                     buf.append(token)
                     yield token
-            _strip_think("".join(buf))
+            if not history:
+                self._cache[question] = _strip_think("".join(buf))
 
         return docs, _streaming()
 

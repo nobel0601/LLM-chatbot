@@ -1,0 +1,127 @@
+import re
+from collections.abc import Generator
+
+from langchain_openai import ChatOpenAI
+from langchain_core.documents import Document
+from langchain_core.messages import HumanMessage, SystemMessage
+
+import config
+from rag.vectorstore import get_vector_store
+
+_OUT_OF_SCOPE = (
+    "依據目前提供的建築技術規則內容，此問題超出建築法規範圍，"
+    "建議您直接查閱相關法規或諮詢專業人士。"
+)
+
+_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+def _strip_think(text: str) -> str:
+    """Remove <think>…</think> blocks; fall back to think content if nothing remains."""
+    clean = _THINK_RE.sub("", text).strip()
+    if clean:
+        return clean
+    m = re.search(r"<think>(.*?)</think>", text, re.DOTALL)
+    return m.group(1).strip() if m else text.strip()
+
+
+class BuildingCodeRAG:
+    def __init__(self):
+        # extra_body suppresses the thinking preamble at the Ollama API level
+        self.llm = ChatOpenAI(
+            model=config.OLLAMA_MODEL,
+            openai_api_key="not-needed",
+            openai_api_base=config.OLLAMA_BASE_URL,
+            temperature=config.LLM_TEMPERATURE,
+            max_tokens=config.LLM_MAX_TOKENS,
+            extra_body={"think": False},
+        )
+        self.vector_store = get_vector_store()
+        self._cache: dict[str, str] = {}
+
+    def _retrieve(self, question: str) -> tuple[list[Document], bool]:
+        results = self.vector_store.similarity_search_with_relevance_scores(
+            question, k=config.TOP_K
+        )
+        if not results or results[0][1] < config.RELEVANCE_THRESHOLD:
+            return [], False
+        # Filter out low-scoring results but keep at least the best one
+        filtered = [(doc, score) for doc, score in results if score >= config.RELEVANCE_THRESHOLD]
+        return [doc for doc, _ in filtered], True
+
+    def _format_context(self, docs: list[Document]) -> str:
+        parts = []
+        for doc in docs:
+            chapter = doc.metadata.get("chapter", "未知章節")
+            articles_str = doc.metadata.get("articles_str", "")
+            header = (
+                f"[來源：{chapter}，第{articles_str}條]"
+                if articles_str
+                else f"[來源：{chapter}]"
+            )
+            parts.append(f"{header}\n{doc.page_content}")
+        return "\n\n---\n\n".join(parts)
+
+    def _build_messages(self, question: str, context: str) -> list:
+        system_prompt = f"""你是一位專業的台灣建築法規顧問，專門解讀《建築技術規則》。
+請根據以下提供的法條內容，以繁體中文回答使用者的問題。
+
+【法條參考內容】
+{context}
+
+【回答規則】
+1. 若法條內容可以回答問題，必須以「依據第X條（文件章節名稱），…」的格式引用條文，再說明應注意事項。
+2. 若涉及多條法規，請逐一引用。
+3. 若上方提供的法條內容不足以回答此問題，請明確回答：「依據目前提供的建築技術規則內容，我無法確認此問題的答案，建議您直接查閱原始法規或諮詢專業建築師。」
+4. 不得自行推測、引用未在上方出現的條文內容。
+5. 回答應精確、具體，使用正式繁體中文。"""
+        return [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=question),
+        ]
+
+    def ask_stream(
+        self, question: str
+    ) -> tuple[list[Document], Generator[str, None, None]]:
+        if question in self._cache:
+            cached = self._cache[question]
+            def _from_cache():
+                yield cached
+            return [], _from_cache()
+
+        docs, in_scope = self._retrieve(question)
+        if not in_scope:
+            def _oos():
+                yield _OUT_OF_SCOPE
+            return [], _oos()
+
+        context = self._format_context(docs)
+        messages = self._build_messages(question, context)
+
+        def _streaming():
+            buf = []
+            for chunk in self.llm.stream(messages):
+                token = chunk.content
+                if token:
+                    buf.append(token)
+                    yield token
+            full = _strip_think("".join(buf))
+            self._cache[question] = full
+
+        return docs, _streaming()
+
+    def ask(self, question: str) -> tuple[str, list[Document]]:
+        """Blocking call — used by test_rag.py."""
+        if question in self._cache:
+            return self._cache[question], []
+
+        docs, in_scope = self._retrieve(question)
+        if not in_scope:
+            return _OUT_OF_SCOPE, []
+
+        context = self._format_context(docs)
+        messages = self._build_messages(question, context)
+        response = self.llm.invoke(messages)
+        answer = _strip_think(response.content)
+        self._cache[question] = answer
+        return answer, docs

@@ -14,8 +14,6 @@ _OUT_OF_SCOPE = (
 )
 
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
-# Pronouns / reference words that signal a follow-up question
-_FOLLOWUP_RE = re.compile(r"[那這它哪此該另外]|^(那麼|如果|那|這樣|還有|另外|其中|以上)")
 
 
 def _strip_think(text: str) -> str:
@@ -42,12 +40,9 @@ class BuildingCodeRAG:
         self._cache: dict[str, str] = {}
 
     def _build_retrieval_query(self, question: str, history: list[dict]) -> str:
-        """For short follow-up questions, prepend the previous user question to give retrieval context."""
-        if not history or len(question) > 25:
+        """Always enrich the retrieval query with the previous user question when history exists."""
+        if not history:
             return question
-        if not _FOLLOWUP_RE.search(question):
-            return question
-        # Find the last user turn in history
         for turn in reversed(history):
             if turn["role"] == "user":
                 return f"{turn['content']} {question}"

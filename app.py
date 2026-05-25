@@ -43,7 +43,9 @@ if question := st.chat_input("請輸入您的建築法規問題..."):
         st.markdown(question)
 
     with st.chat_message("assistant"):
-        docs, text_stream = rag.ask_stream(question)
+        # Pass previous turns (exclude docs metadata — just role + content)
+        history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
+        docs, text_stream = rag.ask_stream(question, history=history)
         answer = st.write_stream(text_stream)
         if not answer:
             answer = "（模型未能生成回答，請重新提問或確認 Ollama 模型名稱是否正確）"

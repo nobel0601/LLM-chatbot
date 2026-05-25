@@ -3,7 +3,7 @@ from collections.abc import Generator
 
 from langchain_openai import ChatOpenAI
 from langchain_core.documents import Document
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 import config
 from rag.vectorstore import get_vector_store
@@ -62,7 +62,7 @@ class BuildingCodeRAG:
             parts.append(f"{header}\n{doc.page_content}")
         return "\n\n---\n\n".join(parts)
 
-    def _build_messages(self, question: str, context: str) -> list:
+    def _build_messages(self, question: str, context: str, history: list[dict]) -> list:
         system_prompt = f"""你是一位專業的台灣建築法規顧問，專門解讀《建築技術規則》。
 請根據以下提供的法條內容，以繁體中文回答使用者的問題。
 
@@ -75,19 +75,20 @@ class BuildingCodeRAG:
 3. 若上方提供的法條內容不足以回答此問題，請明確回答：「依據目前提供的建築技術規則內容，我無法確認此問題的答案，建議您直接查閱原始法規或諮詢專業建築師。」
 4. 不得自行推測、引用未在上方出現的條文內容。
 5. 回答應精確、具體，使用正式繁體中文。"""
-        return [
-            SystemMessage(content=system_prompt),
-            HumanMessage(content=question),
-        ]
+        messages: list = [SystemMessage(content=system_prompt)]
+        # Append recent conversation turns (last 6 = 3 exchanges)
+        for turn in history[-6:]:
+            if turn["role"] == "user":
+                messages.append(HumanMessage(content=turn["content"]))
+            elif turn["role"] == "assistant":
+                messages.append(AIMessage(content=turn["content"]))
+        messages.append(HumanMessage(content=question))
+        return messages
 
     def ask_stream(
-        self, question: str
+        self, question: str, history: list[dict] | None = None
     ) -> tuple[list[Document], Generator[str, None, None]]:
-        if question in self._cache:
-            cached = self._cache[question]
-            def _from_cache():
-                yield cached
-            return [], _from_cache()
+        history = history or []
 
         docs, in_scope = self._retrieve(question)
         if not in_scope:
@@ -96,7 +97,7 @@ class BuildingCodeRAG:
             return [], _oos()
 
         context = self._format_context(docs)
-        messages = self._build_messages(question, context)
+        messages = self._build_messages(question, context, history)
 
         def _streaming():
             buf = []
@@ -105,14 +106,14 @@ class BuildingCodeRAG:
                 if token:
                     buf.append(token)
                     yield token
-            full = _strip_think("".join(buf))
-            self._cache[question] = full
+            _strip_think("".join(buf))
 
         return docs, _streaming()
 
-    def ask(self, question: str) -> tuple[str, list[Document]]:
+    def ask(self, question: str, history: list[dict] | None = None) -> tuple[str, list[Document]]:
         """Blocking call — used by test_rag.py."""
-        if question in self._cache:
+        history = history or []
+        if question in self._cache and not history:
             return self._cache[question], []
 
         docs, in_scope = self._retrieve(question)
@@ -120,8 +121,9 @@ class BuildingCodeRAG:
             return _OUT_OF_SCOPE, []
 
         context = self._format_context(docs)
-        messages = self._build_messages(question, context)
+        messages = self._build_messages(question, context, history)
         response = self.llm.invoke(messages)
         answer = _strip_think(response.content)
-        self._cache[question] = answer
+        if not history:
+            self._cache[question] = answer
         return answer, docs

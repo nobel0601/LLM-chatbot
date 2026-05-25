@@ -43,8 +43,8 @@ if question := st.chat_input("請輸入您的建築法規問題..."):
         st.markdown(question)
 
     with st.chat_message("assistant"):
-        # Pass previous turns (exclude docs metadata — just role + content)
-        history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
+        # Exclude the current message (already appended above) so it isn't duplicated
+        history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages[:-1]]
         docs, text_stream = rag.ask_stream(question, history=history)
         answer = st.write_stream(text_stream)
         if not answer:

@@ -14,6 +14,8 @@ _OUT_OF_SCOPE = (
 )
 
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+# Pronouns / reference words that signal a follow-up question
+_FOLLOWUP_RE = re.compile(r"[那這它哪此該另外]|^(那麼|如果|那|這樣|還有|另外|其中|以上)")
 
 
 def _strip_think(text: str) -> str:
@@ -39,13 +41,25 @@ class BuildingCodeRAG:
         self.vector_store = get_vector_store()
         self._cache: dict[str, str] = {}
 
-    def _retrieve(self, question: str) -> tuple[list[Document], bool]:
+    def _build_retrieval_query(self, question: str, history: list[dict]) -> str:
+        """For short follow-up questions, prepend the previous user question to give retrieval context."""
+        if not history or len(question) > 25:
+            return question
+        if not _FOLLOWUP_RE.search(question):
+            return question
+        # Find the last user turn in history
+        for turn in reversed(history):
+            if turn["role"] == "user":
+                return f"{turn['content']} {question}"
+        return question
+
+    def _retrieve(self, question: str, history: list[dict] | None = None) -> tuple[list[Document], bool]:
+        query = self._build_retrieval_query(question, history or [])
         results = self.vector_store.similarity_search_with_relevance_scores(
-            question, k=config.TOP_K
+            query, k=config.TOP_K
         )
         if not results or results[0][1] < config.RELEVANCE_THRESHOLD:
             return [], False
-        # Filter out low-scoring results but keep at least the best one
         filtered = [(doc, score) for doc, score in results if score >= config.RELEVANCE_THRESHOLD]
         return [doc for doc, _ in filtered], True
 
@@ -90,7 +104,7 @@ class BuildingCodeRAG:
     ) -> tuple[list[Document], Generator[str, None, None]]:
         history = history or []
 
-        docs, in_scope = self._retrieve(question)
+        docs, in_scope = self._retrieve(question, history)
         if not in_scope:
             def _oos():
                 yield _OUT_OF_SCOPE
@@ -116,7 +130,7 @@ class BuildingCodeRAG:
         if question in self._cache and not history:
             return self._cache[question], []
 
-        docs, in_scope = self._retrieve(question)
+        docs, in_scope = self._retrieve(question, history)
         if not in_scope:
             return _OUT_OF_SCOPE, []
 

@@ -6,9 +6,18 @@ Usage:
 Re-run any time you add new PDFs to data_source/.
 """
 
+import shutil
+import sys
+
 import config
 from rag.loader import load_and_chunk_pdfs
 from rag.vectorstore import get_embeddings, get_vector_store
+
+# Windows terminals default to a non-UTF-8 code page (cp950/cp1252), which makes
+# printing the Traditional-Chinese progress lines below raise UnicodeEncodeError.
+# Force UTF-8 so this runs the same on Windows as on macOS/Linux.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 
 def rebuild_database() -> None:
@@ -22,12 +31,13 @@ def rebuild_database() -> None:
     embeddings = get_embeddings()
     print("      Embedding model ready\n")
 
-    print("[3/4] Clearing existing collection...")
-    vector_store = get_vector_store(embeddings)
-    try:
-        vector_store.delete_collection()
+    print("[3/4] Clearing existing database directory...")
+    # Remove the whole dir, not just the collection: delete_collection() leaves
+    # orphaned HNSW segment folders behind on every rebuild.
+    if config.CHROMA_DB_DIR.exists():
+        shutil.rmtree(config.CHROMA_DB_DIR)
         print("      Cleared\n")
-    except Exception:
+    else:
         print("      (nothing to clear)\n")
 
     print("[4/4] Building Chroma database...")

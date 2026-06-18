@@ -16,5 +16,12 @@ LLM_TEMPERATURE = 0
 LLM_MAX_TOKENS  = 1024
 
 ARTICLE_MAX_CHARS   = 2000   # articles longer than this get split further
-TOP_K               = 5
-RELEVANCE_THRESHOLD = 0.30   # cosine similarity; tune up if off-topic answers slip through
+FETCH_K             = 20      # candidate pool pulled from Chroma before reranking
+TOP_K               = 5       # articles kept (after reranking) for the LLM context
+RELEVANCE_THRESHOLD = 0.30    # cosine similarity gate; tune up if off-topic answers slip through
+
+# Cross-encoder reranker: bge embeddings give a very flat score band, so the
+# right article can sit just outside the top-K. The reranker reorders the pool
+# by true query-passage relevance. Falls back to cosine order if unavailable.
+USE_RERANKER  = True
+RERANK_MODEL  = "BAAI/bge-reranker-base"

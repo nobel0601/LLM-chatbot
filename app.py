@@ -14,6 +14,20 @@ st.caption(
     "若問題超出法規範圍，系統將明確說明無法回答。"
 )
 
+def _render_sources(docs) -> None:
+    for i, doc in enumerate(docs, 1):
+        chapter = doc.metadata.get("chapter", "未知")
+        articles = doc.metadata.get("articles_str", "無")
+        page = doc.metadata.get("page")
+        page_str = f"　｜　第 {page} 頁" if page else ""
+        st.markdown(
+            f"**來源 {i}**：{chapter}　｜　條文：{articles if articles else '—'}{page_str}"
+        )
+        st.text(doc.page_content[:300] + ("..." if len(doc.page_content) > 300 else ""))
+        if i < len(docs):
+            st.divider()
+
+
 @st.cache_resource(show_spinner="載入模型與資料庫中，請稍候...")
 def load_rag() -> BuildingCodeRAG:
     return BuildingCodeRAG()
@@ -29,13 +43,7 @@ for msg in st.session_state.messages:
         st.markdown(msg["content"])
         if msg["role"] == "assistant" and "docs" in msg:
             with st.expander("查看引用來源"):
-                for i, doc in enumerate(msg["docs"], 1):
-                    chapter = doc.metadata.get("chapter", "未知")
-                    articles = doc.metadata.get("articles_str", "無")
-                    st.markdown(f"**來源 {i}**：{chapter}　｜　條文：{articles if articles else '—'}")
-                    st.text(doc.page_content[:300] + ("..." if len(doc.page_content) > 300 else ""))
-                    if i < len(msg["docs"]):
-                        st.divider()
+                _render_sources(msg["docs"])
 
 if question := st.chat_input("請輸入您的建築法規問題..."):
     st.session_state.messages.append({"role": "user", "content": question})
@@ -51,13 +59,7 @@ if question := st.chat_input("請輸入您的建築法規問題..."):
             answer = "（模型未能生成回答，請重新提問或確認 Ollama 模型名稱是否正確）"
             st.warning(answer)
         with st.expander("查看引用來源"):
-            for i, doc in enumerate(docs, 1):
-                chapter = doc.metadata.get("chapter", "未知")
-                articles = doc.metadata.get("articles_str", "無")
-                st.markdown(f"**來源 {i}**：{chapter}　｜　條文：{articles if articles else '—'}")
-                st.text(doc.page_content[:300] + ("..." if len(doc.page_content) > 300 else ""))
-                if i < len(docs):
-                    st.divider()
+            _render_sources(docs)
 
     st.session_state.messages.append({
         "role": "assistant",

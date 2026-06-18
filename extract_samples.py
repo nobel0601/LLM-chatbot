@@ -6,7 +6,8 @@ import sys
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-data_dir = pathlib.Path(r"C:\Users\User\Downloads\LLM_test\taiwan_building_code_rag\data_source")
+# Resolve the data folder relative to this script so it works on any OS.
+data_dir = pathlib.Path(__file__).parent / "data_source"
 ARTICLE_RE = re.compile(r"第\s*(\d+(?:之\d+)?)\s*條")
 
 for pdf in sorted(data_dir.glob("*.pdf")):

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>建築技術規則 RAG 智慧諮詢系統 — 實習專案成果報告</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    background: #d9d9d9;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", -apple-system, sans-serif;
+    color: #1a1a1a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- generic slide frame (shared template) ---- */
+  .deck {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    padding: 36px 24px 60px;
+  }
+  .slide {
+    width: 1280px;
+    height: 720px;
+    background: #ffffff;
+    padding: 64px 72px;
+    position: relative;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.10);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .eyebrow {
+    font-size: 15px;
+    letter-spacing: 4px;
+    color: #9a9a9a;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .rule {
+    width: 56px;
+    height: 4px;
+    background: #1a1a1a;
+    margin: 18px 0 30px;
+  }
+  .col-title {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .col-title::before {
+    content: "";
+    width: 10px; height: 10px;
+    background: #1a1a1a;
+    display: inline-block;
+  }
+  code {
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 13px;
+    background: #f4f4f4;
+    color: #1a1a1a;
+    padding: 4px 9px;
+    border-radius: 5px;
+    display: inline-block;
+    border: 1px solid #ececec;
+  }
+  .footer {
+    position: absolute;
+    bottom: 26px; left: 72px; right: 72px;
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: #b5b5b5;
+    letter-spacing: 1px;
+  }
+  .page-no { font-variant-numeric: tabular-nums; }
+
+  /* =================== SLIDE 1 — TITLE =================== */
+  .title-slide { justify-content: center; }
+  .title-slide .eyebrow { margin-bottom: 22px; }
+  .title-slide h1 { font-size: 58px; line-height: 1.18; }
+  .title-slide .rule { margin: 30px 0; }
+  .subtitle { font-size: 21px; color: #555; line-height: 1.9; max-width: 860px; }
+  .badges { display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; }
+  .badge {
+    border: 1.5px solid #1a1a1a; border-radius: 999px;
+    padding: 8px 18px; font-size: 14px; font-weight: 600; letter-spacing: 1px;
+  }
+
+  /* =================== SLIDE 2 — OVERVIEW =================== */
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 44px; flex: 1; min-height: 0; }
+  .blk-label { font-size: 16px; font-weight: 700; letter-spacing: 1px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #1a1a1a; }
+  ul.clean { list-style: none; display: flex; flex-direction: column; gap: 13px; }
+  ul.clean li { font-size: 15.5px; line-height: 1.5; color: #333; padding-left: 18px; position: relative; }
+  ul.clean li::before { content: "—"; position: absolute; left: 0; color: #b0b0b0; }
+  .src-item { font-size: 15px; line-height: 1.5; color: #333; padding: 9px 0; border-bottom: 1px dashed #e2e2e2; }
+  .src-item:last-child { border-bottom: none; }
+
+  /* =================== SLIDE 3 — WORKFLOW =================== */
+  .flow { display: grid; grid-template-columns: 1fr 64px 1fr; gap: 0; flex: 1; min-height: 0; align-items: stretch; }
+  .lane { display: flex; flex-direction: column; }
+  .lane-tag {
+    font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #fff;
+    background: #1a1a1a; padding: 9px 0; text-align: center; border-radius: 6px; margin-bottom: 18px;
+  }
+  .lane.offline .lane-tag { background: #1a1a1a; }
+  .lane.online  .lane-tag { background: #6a6a6a; }
+  .node {
+    border: 1.6px solid #1a1a1a; border-radius: 9px;
+    padding: 13px 16px; background: #fff; text-align: center;
+  }
+  .lane.online .node { border-color: #6a6a6a; }
+  .node .n-title { font-size: 16px; font-weight: 700; }
+  .node .n-sub { font-size: 12.5px; color: #888; margin-top: 3px; }
+  .arrow-down { height: 20px; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 17px; }
+  .lane.online .arrow-down { color: #cfcfcf; }
+  /* center bridge arrow from DB to query */
+  .bridge { display: flex; align-items: center; justify-content: center; }
+  .bridge .b-arrow { font-size: 26px; color: #1a1a1a; }
+  .store-pill {
+    margin-top: 6px;
+    border: 1.6px dashed #1a1a1a; border-radius: 9px; padding: 13px 16px; text-align: center; background:#fafafa;
+  }
+
+  /* =================== SLIDE 4 — RESULTS / FUTURE =================== */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; flex: 1; min-height: 0; }
+  .stat-row { display: flex; gap: 26px; margin-bottom: 26px; }
+  .stat { flex: 1; border: 1.6px solid #1a1a1a; border-radius: 10px; padding: 16px; text-align: center; }
+  .stat .big { font-size: 34px; font-weight: 800; }
+  .stat .lbl { font-size: 13px; color: #777; margin-top: 4px; }
+
+  /* =================== SLIDE 5 — SETUP =================== */
+  .body { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 56px; flex: 1; min-height: 0; }
+  .tree { font-family: "SF Mono","Menlo","Consolas",monospace; font-size: 14px; line-height: 1.85; color:#3a3a3a; white-space: pre; }
+  .tree .dir { color:#1a1a1a; font-weight:700; }
+  .tree .note { color:#a0a0a0; }
+  .steps { display:flex; flex-direction:column; gap:17px; }
+  .step { display:grid; grid-template-columns:38px 1fr; align-items:start; gap:16px; }
+  .num { width:38px; height:38px; border:2px solid #1a1a1a; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; }
+  .step-head { font-size:17px; font-weight:700; margin-bottom:3px; }
+  .step-sub { font-size:13.5px; color:#777; margin-bottom:6px; }
+
+  @media print {
+    body { background:#fff; }
+    .deck { gap:0; padding:0; }
+    .slide { box-shadow:none; page-break-after: always; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <!-- ============ SLIDE 1 — TITLE ============ -->
+  <section class="slide title-slide">
+    <div class="eyebrow">INTERNSHIP PROJECT · 實習專案成果報告</div>
+    <h1>建築技術規則<br>RAG 智慧諮詢系統</h1>
+    <div class="rule"></div>
+    <p class="subtitle">
+      一套完全本地化的台灣《建築技術規則》智慧問答系統，<br>
+      結合大型語言模型（LLM）與檢索增強生成（RAG）技術，<br>
+      以繁體中文即時回答建築法規問題並標註法條來源。
+    </p>
+    <div class="badges">
+      <span class="badge">本地運行 · 無需 API 金鑰</span>
+      <span class="badge">繁體中文</span>
+      <span class="badge">引用原始法條</span>
+    </div>
+    <div class="footer"><span>建築技術規則 RAG 智慧諮詢系統</span><span class="page-no">01</span></div>
+  </section>
+
+  <!-- ============ SLIDE 2 — OVERVIEW ============ -->
+  <section class="slide">
+    <div class="eyebrow">OVERVIEW · 專案概覽</div>
+    <h1>專案目的、資料來源與重要性</h1>
+    <div class="rule"></div>
+    <div class="grid3">
+      <div>
+        <div class="blk-label">專案目的</div>
+        <ul class="clean">
+          <li>解決建築法規條文龐雜、查詢困難的痛點</li>
+          <li>讓使用者以自然語言提問</li>
+          <li>系統自動引用正確法條作答</li>
+        </ul>
+      </div>
+      <div>
+        <div class="blk-label">資料來源 · 內政部五部 PDF</div>
+        <div class="src-item">建築技術規則 — 總則編</div>
+        <div class="src-item">建築技術規則 — 建築設計施工編</div>
+        <div class="src-item">建築技術規則 — 建築構造編</div>
+        <div class="src-item">建築技術規則 — 建築設備編</div>
+        <div class="src-item">部分條文修正對照表</div>
+      </div>
+      <div>
+        <div class="blk-label">重要性與優勢</div>
+        <ul class="clean">
+          <li>完全本地運行，無需 API 金鑰，確保資料隱私</li>
+          <li>答案皆引用原始法條，可追溯、可驗證</li>
+          <li>大幅縮短查詢時間，提升專業作業效率</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer"><span>建築技術規則 RAG 智慧諮詢系統</span><span class="page-no">02</span></div>
+  </section>
+
+  <!-- ============ SLIDE 3 — WORKFLOW ============ -->
+  <section class="slide">
+    <div class="eyebrow">WORKFLOW · 系統工作流程</div>
+    <h1>從 PDF 到智慧問答的流程</h1>
+    <div class="rule"></div>
+    <div class="flow">
+
+      <!-- LEFT lane: offline build -->
+      <div class="lane offline">
+        <div class="lane-tag">資料建置階段（離線一次性）</div>
+        <div class="node"><div class="n-title">PDF 文字擷取</div><div class="n-sub">PyMuPDF · 依視覺順序</div></div>
+        <div class="arrow-down">↓</div>
+        <div class="node"><div class="n-title">法條切割</div><div class="n-sub">依「第 X 條」分段</div></div>
+        <div class="arrow-down">↓</div>
+        <div class="node"><div class="n-title">向量化嵌入</div><div class="n-sub">bge-large-zh 模型</div></div>
+        <div class="arrow-down">↓</div>
+        <div class="store-pill"><div class="n-title">ChromaDB 向量資料庫</div><div class="n-sub">持久化儲存法條向量</div></div>
+      </div>
+
+      <!-- CENTER bridge -->
+      <div class="bridge"><span class="b-arrow">→</span></div>
+
+      <!-- RIGHT lane: online query -->
+      <div class="lane online">
+        <div class="lane-tag">使用者查詢階段（即時）</div>
+        <div class="node"><div class="n-title">使用者提問</div><div class="n-sub">Streamlit 聊天介面</div></div>
+        <div class="arrow-down">↓</div>
+        <div class="node"><div class="n-title">相似度檢索</div><div class="n-sub">取最相關前 5 條法規</div></div>
+        <div class="arrow-down">↓</div>
+        <div class="node"><div class="n-title">LLM 生成答案</div><div class="n-sub">qwen2.5 · 透過 Ollama</div></div>
+        <div class="arrow-down">↓</div>
+        <div class="store-pill"><div class="n-title">附引用之回覆</div><div class="n-sub">標註來源法條，可驗證</div></div>
+      </div>
+    </div>
+    <div class="footer"><span>建築技術規則 RAG 智慧諮詢系統</span><span class="page-no">03</span></div>
+  </section>
+
+  <!-- ============ SLIDE 4 — RESULTS / FUTURE ============ -->
+  <section class="slide">
+    <div class="eyebrow">RESULTS &amp; ROADMAP · 成果與展望</div>
+    <h1>預期成果與未來展望</h1>
+    <div class="rule"></div>
+    <div class="two">
+      <div>
+        <div class="col-title">預期成果</div>
+        <div class="stat-row">
+          <div class="stat"><div class="big">26</div><div class="lbl">項測試題庫</div></div>
+          <div class="stat"><div class="big">4</div><div class="lbl">大編章涵蓋</div></div>
+          <div class="stat"><div class="big">100%</div><div class="lbl">本地化運行</div></div>
+        </div>
+        <ul class="clean">
+          <li>建立測試題庫，驗證答案正確性</li>
+          <li>支援多輪對話，能理解上下文追問</li>
+          <li>每則回答附上來源法條</li>
+          <li>明確標示超出範圍之問題</li>
+        </ul>
+      </div>
+      <div>
+        <div class="col-title">未來展望</div>
+        <ul class="clean">
+          <li>升級至更大模型（如 qwen2.5:14b）提升準確度</li>
+          <li>導入 Reranker 重排序機制，強化檢索品質</li>
+          <li>擴充更多法規文件與跨領域知識庫</li>
+          <li>部署為線上網頁服務，供更多使用者存取</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer"><span>建築技術規則 RAG 智慧諮詢系統</span><span class="page-no">04</span></div>
+  </section>
+
+  <!-- ============ SLIDE 5 — SETUP ============ -->
+  <section class="slide">
+    <div class="eyebrow">SETUP · 系統建置步驟</div>
+    <h1>如何建置 LLM 諮詢系統</h1>
+    <div class="rule"></div>
+    <div class="body">
+      <div>
+        <div class="col-title">專案檔案結構</div>
+        <div class="tree"><span class="dir">taiwan_building_code_rag/</span>
+├─ <span class="dir">data_source/</span>   <span class="note"># 五部法規 PDF</span>
+├─ <span class="dir">rag/</span>
+│   ├─ loader.py      <span class="note"># 擷取＋切割</span>
+│   ├─ vectorstore.py <span class="note"># 向量資料庫</span>
+│   └─ chatbot.py     <span class="note"># 檢索＋生成</span>
+├─ <span class="dir">chroma_db/</span>     <span class="note"># 產生的向量庫</span>
+├─ config.py          <span class="note"># 參數設定</span>
+├─ build_db.py        <span class="note"># 建置資料庫</span>
+├─ app.py             <span class="note"># Streamlit 介面</span>
+├─ test_rag.py        <span class="note"># 測試題庫</span>
+└─ requirements.txt   <span class="note"># 套件清單</span></div>
+      </div>
+      <div>
+        <div class="col-title">四個建置步驟</div>
+        <div class="steps">
+          <div class="step"><div class="num">1</div><div>
+            <div class="step-head">安裝相依套件</div>
+            <div class="step-sub">建立虛擬環境並安裝 requirements.txt</div>
+            <code>python -m venv .venv &amp;&amp; pip install -r requirements.txt</code>
+          </div></div>
+          <div class="step"><div class="num">2</div><div>
+            <div class="step-head">安裝 Ollama 並下載模型</div>
+            <div class="step-sub">本地大型語言模型，無需 API 金鑰</div>
+            <code>ollama pull qwen2.5:7b</code>
+          </div></div>
+          <div class="step"><div class="num">3</div><div>
+            <div class="step-head">建置向量資料庫</div>
+            <div class="step-sub">讀取 data_source/ 內 PDF，寫入 chroma_db/</div>
+            <code>python build_db.py</code>
+          </div></div>
+          <div class="step"><div class="num">4</div><div>
+            <div class="step-head">啟動諮詢介面</div>
+            <div class="step-sub">於瀏覽器開啟 Streamlit 聊天介面</div>
+            <code>streamlit run app.py</code>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>需求：Python 3.9＋ · Ollama · 約 3 GB 下載</span><span class="page-no">05</span></div>
+  </section>
+
+</div>
+</body>
+</html>

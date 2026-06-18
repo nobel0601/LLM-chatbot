@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>系統建置步驟 — 建築技術規則 RAG</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    background: #f2f2f2;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", -apple-system, sans-serif;
+    color: #1a1a1a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  /* 16:9 slide */
+  .slide {
+    width: 1280px;
+    height: 720px;
+    background: #ffffff;
+    padding: 64px 72px;
+    position: relative;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .eyebrow {
+    font-size: 15px;
+    letter-spacing: 4px;
+    color: #9a9a9a;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+  .rule {
+    width: 56px;
+    height: 4px;
+    background: #1a1a1a;
+    margin: 18px 0 30px;
+  }
+
+  .body {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 56px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .col-title {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #1a1a1a;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .col-title::before {
+    content: "";
+    width: 10px; height: 10px;
+    background: #1a1a1a;
+    display: inline-block;
+  }
+
+  /* folder tree */
+  .tree {
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 14px;
+    line-height: 1.85;
+    color: #3a3a3a;
+    white-space: pre;
+  }
+  .tree .dir  { color: #1a1a1a; font-weight: 700; }
+  .tree .note { color: #a0a0a0; }
+
+  /* steps */
+  .steps { display: flex; flex-direction: column; gap: 17px; }
+  .step {
+    display: grid;
+    grid-template-columns: 38px 1fr;
+    align-items: start;
+    gap: 16px;
+  }
+  .num {
+    width: 38px; height: 38px;
+    border: 2px solid #1a1a1a;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px;
+  }
+  .step-head { font-size: 17px; font-weight: 700; margin-bottom: 3px; }
+  .step-sub  { font-size: 13.5px; color: #777; margin-bottom: 6px; }
+  code {
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    font-size: 13px;
+    background: #f4f4f4;
+    color: #1a1a1a;
+    padding: 4px 9px;
+    border-radius: 5px;
+    display: inline-block;
+    border: 1px solid #ececec;
+  }
+
+  .footer {
+    position: absolute;
+    bottom: 26px; left: 72px; right: 72px;
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: #b5b5b5;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+  <div class="slide">
+    <div class="eyebrow">SETUP &nbsp;·&nbsp; 系統建置步驟</div>
+    <h1>如何建置 LLM 諮詢系統</h1>
+    <div class="rule"></div>
+
+    <div class="body">
+      <!-- LEFT: folder structure -->
+      <div>
+        <div class="col-title">專案檔案結構</div>
+        <div class="tree"><span class="dir">taiwan_building_code_rag/</span>
+├─ <span class="dir">data_source/</span>   <span class="note"># 五部法規 PDF</span>
+├─ <span class="dir">rag/</span>
+│   ├─ loader.py      <span class="note"># 擷取＋切割</span>
+│   ├─ vectorstore.py <span class="note"># 向量資料庫</span>
+│   └─ chatbot.py     <span class="note"># 檢索＋生成</span>
+├─ <span class="dir">chroma_db/</span>     <span class="note"># 產生的向量庫</span>
+├─ config.py          <span class="note"># 參數設定</span>
+├─ build_db.py        <span class="note"># 建置資料庫</span>
+├─ app.py             <span class="note"># Streamlit 介面</span>
+├─ test_rag.py        <span class="note"># 測試題庫</span>
+└─ requirements.txt   <span class="note"># 套件清單</span></div>
+      </div>
+
+      <!-- RIGHT: steps -->
+      <div>
+        <div class="col-title">四個建置步驟</div>
+        <div class="steps">
+
+          <div class="step">
+            <div class="num">1</div>
+            <div>
+              <div class="step-head">安裝相依套件</div>
+              <div class="step-sub">依 requirements.txt 建立虛擬環境並安裝</div>
+              <code>python -m venv .venv &amp;&amp; pip install -r requirements.txt</code>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="num">2</div>
+            <div>
+              <div class="step-head">安裝 Ollama 並下載模型</div>
+              <div class="step-sub">本地大型語言模型，無需 API 金鑰</div>
+              <code>ollama pull qwen2.5:7b</code>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="num">3</div>
+            <div>
+              <div class="step-head">建置向量資料庫</div>
+              <div class="step-sub">讀取 data_source/ 內 PDF，寫入 chroma_db/</div>
+              <code>python build_db.py</code>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="num">4</div>
+            <div>
+              <div class="step-head">啟動諮詢介面</div>
+              <div class="step-sub">於瀏覽器開啟 Streamlit 聊天介面</div>
+              <code>streamlit run app.py</code>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>建築技術規則 RAG 智慧諮詢系統</span>
+      <span>需求：Python 3.9＋ · Ollama · 約 3 GB 下載</span>
+    </div>
+  </div>
+</body>
+</html>
